@@ -94,12 +94,12 @@ class Command implements SimpleTextCommand, AtomicCallback {
                             $pos = $next_pos;
                             break;
                         case '$':
-                            if($pos + 2 === strpos($buffer, '$-1', $pos)) {
-                                $pos = $next_pos;
+                            $length = (int)substr($buffer, $pos + 3, $next_pos - $pos - 3);
+                            if ($length < 0) {   // null bulk ($-1)
                                 $value[] = null;
+                                $pos = $next_pos;
                                 break;
                             }
-                            $length = (int)substr($buffer, $pos + 3, $next_pos - $pos -3);
                             $value[] = substr($buffer, $next_pos + 2, $length);
                             $pos = $next_pos + $length + 2;
                             break;
