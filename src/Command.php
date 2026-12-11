@@ -53,65 +53,12 @@ class Command implements SimpleTextCommand, AtomicCallback {
 
     private function decode($buffer)
     {
-        $type = $buffer[0];
-        switch ($type) {
-            case ':':
-                return [$type, (int) substr($buffer, 1)];
-            case '+':
-                return [$type, \substr($buffer, 1, strlen($buffer) - 3)];
-            case '-':
-                return [$type, \substr($buffer, 1, strlen($buffer) - 3)];
-            case '$':
-                if (0 === strpos($buffer, '$-1')) {
-                    return [$type, null];
-                }
-                $pos = \strpos($buffer, "\r\n");
-                return [$type, \substr($buffer, $pos + 2, (int)substr($buffer, 1, $pos))];
-            case '*':
-                if (0 === strpos($buffer, '*-1')) {
-                    return [$type, null];
-                }
-                $pos = \strpos($buffer, "\r\n");
-                $value = [];
-                $count = (int)substr($buffer, 1, $pos - 1);
-                while ($count --) {
-                    $next_pos = strpos($buffer, "\r\n", $pos + 2);
-                    if (!$next_pos) {
-                        return 0;
-                    }
-                    $sub_type = $buffer[$pos + 2];
-                    switch ($sub_type) {
-                        case ':':
-                            $value[] = (int) substr($buffer, $pos + 3, $next_pos - $pos - 3);
-                            $pos = $next_pos;
-                            break;
-                        case '+':
-                            $value[] = substr($buffer, $pos + 3, $next_pos - $pos - 3);
-                            $pos = $next_pos;
-                            break;
-                        case '-':
-                            $value[] = substr($buffer, $pos + 3, $next_pos - $pos - 3);
-                            $pos = $next_pos;
-                            break;
-                        case '$':
-                            $length = (int)substr($buffer, $pos + 3, $next_pos - $pos - 3);
-                            if ($length < 0) {   // null bulk ($-1)
-                                $value[] = null;
-                                $pos = $next_pos;
-                                break;
-                            }
-                            $value[] = substr($buffer, $next_pos + 2, $length);
-                            $pos = $next_pos + $length + 2;
-                            break;
-                        default:
-                            return ['!', "protocol error, got '$sub_type' as reply type byte. buffer:".bin2hex($buffer)." pos:$pos"];
-                    }
-                }
-                return [$type, $value];
-            default:
-                return ['!', "protocol error, got '$type' as reply type byte."];
-
+        $value = null;
+        $len = Resp::parse($buffer, decode: true, value: $value);
+        if ($len <= 0) {
+            return ['!', "protocol error, got '".($buffer[0] ?? '')."' as reply type byte."];
         }
+        return [$buffer[0], $value];
     }
 
     public function resolve(string|\Throwable $buffer)

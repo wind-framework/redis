@@ -207,58 +207,20 @@ class Redis extends SimpleTextClient
         $this->close();
     }
 
+    /**
+     * Return the byte length of the RESP frame in $buffer, or 0 if incomplete.
+     *
+     * Parses with values disabled: only frame lengths are computed, no payloads
+     * are copied. Protocol errors surface as a "complete" length so decode()
+     * reports the error instead of re-reading forever.
+     */
     protected function bytes(string $buffer): int
     {
-        $pos = strpos($buffer, "\r\n");
-        if (false === $pos) {
-            return 0;
+        $len = Resp::parse($buffer);
+        if ($len > 0) {
+            return $len;
         }
-        switch ($buffer[0]) {
-            case ':':
-            case '+':
-            case '-':
-                return $pos + 2;
-            case '$':
-                if(0 === strpos($buffer, '$-1')) {
-                    return 5;
-                }
-                return $pos + 4 + (int)substr($buffer, 1, $pos);
-            case '*':
-                if(0 === strpos($buffer, '*-1')) {
-                    return 5;
-                }
-                $count = (int)substr($buffer, 1, $pos - 1);
-                while ($count --) {
-                    $next_pos = strpos($buffer, "\r\n", $pos + 2);
-                    if (!$next_pos) {
-                        return 0;
-                    }
-                    $sub_type = $buffer[$pos + 2];
-                    switch ($sub_type) {
-                        case ':':
-                        case '+':
-                        case '-':
-                            $pos = $next_pos;
-                            break;
-                        case '$':
-                            $length = (int)substr($buffer, $pos + 3, $next_pos - $pos - 3);
-                            if ($length < 0) {   // null bulk ($-1)，only head line
-                                $pos = $next_pos;
-                                break;
-                            }
-                            $pos = $next_pos + $length + 2;
-                            if (strlen($buffer) < $pos) {
-                                return 0;
-                            }
-                            break;
-                        default:
-                            return \strlen($buffer);
-                    }
-                }
-                return $pos + 2;
-            default:
-                return \strlen($buffer);
-        }
+        return $len === 0 ? 0 : \strlen($buffer);
     }
 
 }
